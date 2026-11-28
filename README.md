@@ -18,9 +18,7 @@ WallForge searches the Steam Workshop the way Wallpaper Engine itself does, down
 
 ## Preview
 
-<video src="docs/preview.mp4" controls width="100%"></video>
-
-[Download the demo (MP4)](docs/preview.mp4)
+https://github.com/user-attachments/assets/304a19c2-1fff-4382-8f25-b856ee6fd77d
 
 ## Features
 
