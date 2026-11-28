@@ -16,22 +16,11 @@
 
 WallForge searches the Steam Workshop the way Wallpaper Engine itself does, downloads what you pick straight into your library, and keeps track of what you already own. One window, no Workshop links to copy, no manual unzipping.
 
-## Screenshots
+## Preview
 
-<p align="center">
-  <img src="docs/screenshot-browse.png" alt="Browsing the Wallpaper Engine Workshop" width="49%">
-  <img src="docs/screenshot-downloads.png" alt="Managing downloaded wallpapers" width="49%">
-</p>
+<video src="docs/preview.mp4" controls width="100%"></video>
 
-<p align="center">
-  <img src="docs/screenshot-details.png" alt="Wallpaper details: creator, size, resolution, and genre" width="49%">
-  <img src="docs/screenshot-steam-signin.png" alt="Signing in to Steam" width="49%">
-</p>
-
-<p align="center">
-  <img src="docs/screenshot-install-folder.png" alt="Choosing the Wallpaper Engine install folder" width="49%">
-  <img src="docs/screenshot-experimental.png" alt="Anonymous manifest downloads" width="49%">
-</p>
+[Download the demo (MP4)](docs/preview.mp4)
 
 ## Features
 
@@ -76,7 +65,7 @@ build.ps1
 |---|---|
 | `webapp/src-tauri/src` | Rust core: Steam API, Workshop parsing, downloads, sign-in, library |
 | `webapp/src` | React interface |
-| `docs` | Screenshots |
+| `docs` | Demo video and supporting assets |
 
 ## Usage
 
