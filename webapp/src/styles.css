@@ -212,6 +212,45 @@ body.modal-open {
   box-shadow: 0 0 0 3px rgba(255, 106, 53, 0.2);
 }
 
+/* Leave room for the clear button at the right of a filled search field. */
+.search-field.has-value #search {
+  padding-right: 40px;
+}
+
+.search-clear {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  z-index: 2;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.search-clear:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.search-clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.search-clear svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* The button joins the search field, like one control. */
 .primary.search-btn {
   flex: none;
@@ -770,6 +809,20 @@ button.pill:focus-visible {
   line-height: 24px;
 }
 
+/* A compact icon-only pill, kept at the end of the header actions. */
+.github-pill {
+  width: 36px;
+  min-height: 36px;
+  padding: 6px;
+  flex: none;
+  justify-content: center;
+}
+
+.github-pill svg {
+  width: 17px;
+  height: 17px;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
@@ -931,13 +984,48 @@ button.pill:focus-visible {
   gap: 16px;
 }
 
-.grid:empty::after {
-  content: "Nothing here yet.";
+/* ---------- empty states ---------- */
+
+.empty-state {
   grid-column: 1 / -1;
-  padding: 40px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 260px;
+  padding: 40px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
   text-align: center;
-  font-size: 14px;
+}
+
+.empty-state svg {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 6px;
+  color: var(--faint);
+}
+
+.empty-state h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.empty-state p {
+  margin: 0;
+  max-width: 40ch;
+  font-size: 13.5px;
+  line-height: 1.6;
   color: var(--muted);
+}
+
+.empty-state .secondary {
+  margin-top: 12px;
+  height: 38px;
 }
 
 /* ---------- cards ---------- */

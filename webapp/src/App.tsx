@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { useStoredValue } from "./hooks";
 import type {
@@ -21,6 +21,7 @@ import { Notice } from "./components/Notice";
 const FILTER_STORAGE_KEY = "wallforge.filters.v1";
 const DOWNLOAD_SORT_STORAGE_KEY = "wallforge.downloadSort.v1";
 const QUEUE_STORAGE_KEY = "wallforge.queueOpen.v1";
+const GITHUB_URL = "https://github.com/suprimacy/WallForge";
 const DOWNLOAD_SORT_MODES = ["newest", "oldest"];
 
 const SORTS = [
@@ -41,6 +42,49 @@ function formatAddedDate(stamp?: number): string {
     month: "short",
     day: "numeric",
   });
+}
+
+// A full-width message in place of an empty grid, with an optional way out.
+function EmptyState({
+  kind,
+  title,
+  hint,
+  children,
+}: {
+  kind: "search" | "library";
+  title: string;
+  hint: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="empty-state" role="status">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        {kind === "search" ? (
+          <>
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m15.5 15.5 4.5 4.5M8 10.5h5" />
+          </>
+        ) : (
+          <>
+            <path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z" />
+            <path d="m4 8.5 8 4.5 8-4.5M12 13v7" />
+          </>
+        )}
+      </svg>
+      <h3>{title}</h3>
+      <p>{hint}</p>
+      {children}
+    </div>
+  );
 }
 
 export default function App() {
@@ -90,6 +134,10 @@ export default function App() {
   const [steamLabel, setSteamLabel] = useState("Sign in to Steam");
 
   const searchSeq = useRef(0);
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  // Done jobs we have already reacted to, so a finished download refreshes
+  // the library once instead of on every queue poll.
+  const knownDoneJobs = useRef<Set<string> | null>(null);
   const loginPoll = useRef<number | null>(null);
 
   /* ---------------- data loading ---------------- */
@@ -193,14 +241,30 @@ export default function App() {
     if (tab === "downloads") void loadDownloads();
   }, [tab, loadDownloads]);
 
-  // The queue is polled while there is something to show.
+  // The queue is polled while there is something to show. A job that newly
+  // finishes also refreshes the library, so its card switches from Download
+  // to Open folder / Remove without a manual "Reload library".
   useEffect(() => {
     let cancelled = false;
     const tick = async () => {
       try {
         const payload = await api.downloadQueue();
         const jobs = payload.jobs ?? [];
-        if (!cancelled) setQueue(jobs);
+        if (cancelled) return;
+        setQueue(jobs);
+
+        const doneIds = new Set(
+          jobs.filter((job) => job.state === "done").map((job) => job.id),
+        );
+        const previous = knownDoneJobs.current;
+        if (previous === null) {
+          // First read: downloads that finished before this session are not new.
+          knownDoneJobs.current = doneIds;
+        } else {
+          const hasNew = [...doneIds].some((id) => !previous.has(id));
+          knownDoneJobs.current = doneIds;
+          if (hasNew) void loadDownloads();
+        }
       } catch {
         /* the queue is not available */
       }
@@ -211,7 +275,7 @@ export default function App() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [loadDownloads]);
 
   // Lock the page behind any open dialog or drawer.
   useEffect(() => {
@@ -278,6 +342,19 @@ export default function App() {
     } catch (err) {
       console.error("download_clear failed", err);
       setNotice("The download list could not be cleared.");
+    }
+  }, []);
+
+  // Open the project page in the user's browser.
+  const openGitHub = useCallback(async () => {
+    try {
+      const result = await api.openUrl(GITHUB_URL);
+      if (!result.success) {
+        setNotice(result.message || "The GitHub page could not be opened.");
+      }
+    } catch (err) {
+      console.error("open github failed", err);
+      setNotice(err instanceof Error ? err.message : String(err));
     }
   }, []);
 
@@ -352,6 +429,14 @@ export default function App() {
     setAuthorFilter(null);
     setPage(1);
   }, []);
+
+  // The way out of an empty Browse view: drop the query and every filter.
+  const resetBrowse = () => {
+    setSearch("");
+    clearAuthorFilter();
+    setSelectedTags([]);
+    searchInput.current?.focus();
+  };
 
   const loadDetails = useCallback(async (item: WallpaperItem) => {
     setDetailsLoading(true);
@@ -444,8 +529,9 @@ export default function App() {
         </div>
 
         <div className="search-bar">
-          <div className="search-field">
+          <div className={`search-field${search ? " has-value" : ""}`}>
             <input
+              ref={searchInput}
               id="search"
               type="text"
               placeholder="Search wallpapers or paste a workshop ID..."
@@ -462,6 +548,33 @@ export default function App() {
                 }
               }}
             />
+            {search ? (
+              <button
+                id="search-clear"
+                className="search-clear"
+                type="button"
+                aria-label="Clear search"
+                title="Clear search"
+                onClick={() => {
+                  setSearch("");
+                  clearAuthorFilter();
+                  setPage(1);
+                  searchInput.current?.focus();
+                }}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            ) : null}
           </div>
           <button
             id="refresh-btn"
@@ -550,6 +663,23 @@ export default function App() {
             }}
           >
             {installInfo?.install_dir ?? installInfo?.auto_install_dir ?? "Detecting install..."}
+          </button>
+          <button
+            id="github-link"
+            type="button"
+            className="pill github-pill"
+            title="View WallForge on GitHub"
+            aria-label="View WallForge on GitHub"
+            onClick={() => void openGitHub()}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 .3a12 12 0 0 0-3.79 23.4c.6.1.82-.26.82-.58v-2.23c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.48-1.34-5.48-5.97 0-1.32.47-2.4 1.24-3.24-.13-.3-.54-1.53.12-3.19 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.25 2.89.12 3.19.77.84 1.24 1.92 1.24 3.24 0 4.64-2.82 5.67-5.5 5.96.43.37.82 1.1.82 2.22v3.29c0 .32.21.7.82.58A12 12 0 0 0 12 .3Z" />
+            </svg>
           </button>
         </div>
       </header>
@@ -655,12 +785,14 @@ export default function App() {
             </div>
           ) : null}
 
-          <Pagination
-            className="top-pagination"
-            page={page}
-            totalPages={totalPages}
-            onPage={setPage}
-          />
+          {items.length > 0 ? (
+            <Pagination
+              className="top-pagination"
+              page={page}
+              totalPages={totalPages}
+              onPage={setPage}
+            />
+          ) : null}
 
           <div id="grid" className="grid">
             {items.map((item) => (
@@ -677,14 +809,29 @@ export default function App() {
                 onRemove={() => void removeDownload(item.id)}
               />
             ))}
+            {items.length === 0 && !loading ? (
+              <EmptyState
+                kind="search"
+                title="No wallpapers found"
+                hint="Try a different search, or clear your filters to see everything again."
+              >
+                {search || filterCount || authorFilter ? (
+                  <button className="secondary" type="button" onClick={resetBrowse}>
+                    Clear search &amp; filters
+                  </button>
+                ) : null}
+              </EmptyState>
+            ) : null}
           </div>
 
-          <Pagination
-            className="bottom-pagination"
-            page={page}
-            totalPages={totalPages}
-            onPage={setPage}
-          />
+          {items.length > 0 ? (
+            <Pagination
+              className="bottom-pagination"
+              page={page}
+              totalPages={totalPages}
+              onPage={setPage}
+            />
+          ) : null}
         </section>
 
         <section id="downloads" className={`panel${tab === "downloads" ? " active" : ""}`}>
@@ -728,6 +875,13 @@ export default function App() {
                 <p className="path">{item.pathShort || item.path}</p>
               </WallpaperCard>
             ))}
+            {downloads.length === 0 ? (
+              <EmptyState
+                kind="library"
+                title="Your library is empty"
+                hint="Download a wallpaper and it will show up here, ready for Wallpaper Engine."
+              />
+            ) : null}
           </div>
         </section>
       </main>

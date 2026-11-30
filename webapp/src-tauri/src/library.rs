@@ -269,10 +269,27 @@ pub fn open_folder(install_dir: Option<&Path>, workshop_id: &str) -> Result<(), 
 }
 
 /// Hand a URL to the Windows shell, which opens it in the default browser.
-/// Only https links off Steam's own hosts are allowed, so the app cannot
-/// be used to launch a `file:` or `javascript:` URL.
+/// Only https links on Steam's own hosts or the project's GitHub page are
+/// allowed, so the app cannot launch a `file:` or `javascript:` URL.
 pub fn shell_open_url(url: &str) -> Result<(), String> {
-    shell_open_allowlisted(url, &["steamcommunity.com", "steampowered.com"])
+    shell_open_allowlisted(
+        url,
+        &["steamcommunity.com", "steampowered.com", "github.com"],
+    )
+}
+
+/// Whether an https URL points at one of the allowed hosts (or a subdomain).
+/// Matching the host itself, not a substring of the whole URL, keeps out
+/// credentials, ports and lookalikes like `github.com.evil.test`.
+fn host_is_allowed(url: &str, hosts: &[&str]) -> bool {
+    let lowered = url.trim().to_lowercase();
+    let Some(rest) = lowered.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#', '@', ':']).next().unwrap_or("");
+    hosts
+        .iter()
+        .any(|allowed| host == *allowed || host.ends_with(&format!(".{allowed}")))
 }
 
 fn shell_open_allowlisted(url: &str, hosts: &[&str]) -> Result<(), String> {
@@ -283,9 +300,7 @@ fn shell_open_allowlisted(url: &str, hosts: &[&str]) -> Result<(), String> {
     const SHOW_NORMAL: i32 = 1;
 
     let trimmed = url.trim();
-    let lowered = trimmed.to_lowercase();
-    let allowed = hosts.iter().any(|host| lowered.contains(host));
-    if !lowered.starts_with("https://") || !allowed {
+    if !host_is_allowed(trimmed, hosts) {
         return Err("That link is not on an allowed website.".to_string());
     }
 
@@ -373,5 +388,21 @@ mod tests {
     fn invalid_ids_are_rejected() {
         assert!(!crate::steam::valid_workshop_id("../etc"));
         assert!(crate::steam::valid_workshop_id("123456"));
+    }
+
+    #[test]
+    fn only_known_https_hosts_are_allowed() {
+        let hosts = ["steamcommunity.com", "steampowered.com", "github.com"];
+        assert!(host_is_allowed("https://github.com/suprimacy/WallForge", &hosts));
+        assert!(host_is_allowed(
+            "https://steamcommunity.com/sharedfiles/filedetails/?id=1",
+            &hosts
+        ));
+        assert!(host_is_allowed("https://sub.steampowered.com/x", &hosts));
+        assert!(!host_is_allowed("http://github.com/suprimacy/WallForge", &hosts));
+        assert!(!host_is_allowed("https://github.com.evil.test/x", &hosts));
+        assert!(!host_is_allowed("https://evil.test/?next=github.com", &hosts));
+        assert!(!host_is_allowed("https://user@github.com/x", &hosts));
+        assert!(!host_is_allowed("file:///C:/Windows/system32", &hosts));
     }
 }
